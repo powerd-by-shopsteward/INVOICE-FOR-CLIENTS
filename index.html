@@ -2240,6 +2240,12 @@ body.print-free-invoice .a4-sheet {
                 </svg>
                 Reset
             </button>
+            <button class="btn btn-success" onclick="saveFreeInvoiceToSupabase()">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+        Save Invoice
+    </button>
             <button class="btn btn-primary" onclick="printFreeInvoice()">
                 <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round"
@@ -2375,31 +2381,31 @@ body.print-free-invoice .a4-sheet {
                 </div>
 
                 <!-- Meta -->
-                <div class="sheet-meta-bar">
-                    <div class="meta-col">
-                        <p>Invoice No: <strong id="fi-inv-no">—</strong></p>
-                        <p>Invoice Date: <strong id="fi-inv-date">—</strong></p>
-                    </div>
-                    <div class="meta-col">
-                        <p>Payment Mode: <strong id="fi-pay-mode">UPI / Online</strong></p>
-                        <p>Place of Supply: <strong id="fi-place-supply">West Bengal (19)</strong></p>
-                    </div>
-                </div>
+<div class="sheet-meta-bar">
+    <div class="meta-col">
+        <p>Invoice No: <strong id="fi-disp-inv-no">—</strong></p>
+        <p>Invoice Date: <strong id="fi-disp-inv-date">—</strong></p> <!-- Changed ID -->
+    </div>
+    <div class="meta-col">
+        <p>Payment Mode: <strong id="fi-disp-pay-mode">UPI / Online</strong></p> <!-- Changed ID -->
+        <p>Place of Supply: <strong id="fi-disp-place-supply">West Bengal (19)</strong></p> <!-- Changed ID -->
+    </div>
+</div>
 
-                <!-- Parties -->
-                <div class="sheet-parties-bar">
-                    <div class="party-col">
-                        <h4>Billed To (Client):</h4>
-                        <p><strong id="fi-client-name">Client Name</strong></p>
-                        <p id="fi-client-address" class="party-muted">Client Address</p>
-                        <p id="fi-client-phone" class="party-muted"></p>
-                    </div>
-                    <div class="party-col">
-                        <h4>Shipped / Supplied To:</h4>
-                        <p>Same as Billing Address</p>
-                        <p class="party-muted">Digital Delivery / Hosted Cloud Service</p>
-                    </div>
-                </div>
+<!-- Parties -->
+<div class="sheet-parties-bar">
+    <div class="party-col">
+        <h4>Billed To (Client):</h4>
+        <p><strong id="fi-disp-client-name">Client Name</strong></p> <!-- Changed ID -->
+        <p id="fi-disp-client-address" class="party-muted">Client Address</p> <!-- Changed ID -->
+        <p id="fi-disp-client-phone" class="party-muted"></p> <!-- Changed ID -->
+    </div>
+    <div class="party-col">
+        <h4>Shipped / Supplied To:</h4>
+        <p>Same as Billing Address</p>
+        <p class="party-muted">Digital Delivery / Hosted Cloud Service</p>
+    </div>
+</div>
 
                 <!-- Items -->
                 <div style="padding:4mm 12mm 0 12mm; flex:1;">
@@ -5150,6 +5156,90 @@ window.addEventListener('hashchange', function () {
 document.addEventListener('DOMContentLoaded', function () {
     if (location.hash === '#free-invoice') setTimeout(fiShowView, 100);
 });
+    /* ==========================================
+   FREE INVOICE LOGIC
+   ========================================== */
+
+// 1. Auto-fill today's date when opening the page
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const fiDate = document.getElementById('fi-inv-date');
+    if (fiDate && !fiDate.value) {
+        fiDate.value = today;
+    }
+});
+
+// 2. Render the Free Invoice Preview
+function renderFreeInvoicePreview() {
+    // Get values from the form
+    const invNo = document.getElementById('fi-inv-num').value || '—';
+    const rawDate = document.getElementById('fi-inv-date').value;
+    const payMode = document.getElementById('fi-pay-mode').value || '—';
+    const placeSupply = document.getElementById('fi-place-supply').value || '—';
+    
+    const clientName = document.getElementById('fi-client-name').value || 'Client Name';
+    const clientAddress = document.getElementById('fi-client-address').value || 'Client Address';
+    const clientPhone = document.getElementById('fi-client-phone').value || '';
+
+    // Format Date for display (DD-MM-YYYY)
+    let displayDate = '—';
+    if (rawDate) {
+        const [y, m, d] = rawDate.split('-');
+        displayDate = `${d}-${m}-${y}`;
+    }
+
+    // Update the preview DOM (Using the NEW unique IDs we created in Step 1)
+    document.getElementById('fi-disp-inv-no').textContent = invNo;
+    document.getElementById('fi-disp-inv-date').textContent = displayDate;
+    document.getElementById('fi-disp-pay-mode').textContent = payMode;
+    document.getElementById('fi-disp-place-supply').textContent = placeSupply;
+    
+    document.getElementById('fi-disp-client-name').textContent = clientName;
+    document.getElementById('fi-disp-client-address').textContent = clientAddress;
+    document.getElementById('fi-disp-client-phone').textContent = clientPhone;
+
+    // Call your existing calculation logic for items & totals here...
+}
+
+// 3. Save the Free Invoice to Supabase
+async function saveFreeInvoiceToSupabase() {
+    const invNo = document.getElementById('fi-inv-num').value;
+    const invDate = document.getElementById('fi-inv-date').value;
+    const clientName = document.getElementById('fi-client-name').value;
+    
+    // Basic Validation
+    if (!invNo || !invDate || !clientName) {
+        alert("Please fill in Invoice Number, Date, and Client Name.");
+        return;
+    }
+
+    // Prepare data (Make sure these match your Supabase 'invoices' table columns)
+    const invoiceData = {
+        invoice_number: invNo,
+        invoice_date: invDate,
+        payment_mode: document.getElementById('fi-pay-mode').value,
+        client_name: clientName,
+        client_phone: document.getElementById('fi-client-phone').value,
+        client_address: document.getElementById('fi-client-address').value,
+        // You might want to grab the total here from your calculation logic
+        grand_total: document.getElementById('fi-calc-total').textContent.replace('₹', '').replace(',', ''),
+        status: 'Paid'
+    };
+
+    try {
+        // Insert into Supabase (Replace 'invoices' if your table is named differently)
+        const { data, error } = await supabase
+            .from('invoices') 
+            .insert([invoiceData]);
+
+        if (error) throw error;
+        
+        alert("✅ Free Invoice saved to database successfully!");
+    } catch (error) {
+        console.error("Database Error:", error);
+        alert("❌ Failed to save invoice: " + error.message);
+    }
+}
 </script>
 </body>
 </html>
