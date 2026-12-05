@@ -2323,36 +2323,35 @@ body.print-free-invoice .a4-sheet {
                 </div>
             </div>
 
-            <!-- Items -->
-            <div style="border-top:1px solid rgba(255,255,255,0.06); padding-top:14px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                    <h3 style="font-size:14px;">Line Items</h3>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="addFreeLineItem()">+ Add Item</button>
-                </div>
+          <!-- Items -->
+<div style="border-top:1px solid rgba(255,255,255,0.06); padding-top:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:14px;">Line Items</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="addFreeLineItem()">+ Add Item</button>
+    </div>
 
-                <div style="display:grid; grid-template-columns:1.6fr 60px 50px 80px 30px; gap:8px; margin-bottom:6px; font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--text-muted); font-weight:600;">
-                    <span>Description</span><span>SAC</span><span>Qty</span><span>Rate</span><span></span>
-                </div>
+    <div style="display:grid; grid-template-columns:1.6fr 60px 50px 80px 30px; gap:8px; margin-bottom:6px; font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--text-muted); font-weight:600;">
+        <span>Description</span><span>SAC</span><span>Qty</span><span>Rate</span><span></span>
+    </div>
 
-                <div id="fi-line-items" style="display:flex; flex-direction:column; gap:10px;"></div>
-            </div>
+    <div id="fi-line-items" style="display:flex; flex-direction:column; gap:10px;"></div>
+</div>
 
-            <!-- Discount & payment -->
-            <div style="border-top:1px solid rgba(255,255,255,0.06); padding-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:14px;">
-                <div class="form-group">
-                    <label class="form-label">Discount (₹)</label>
-                    <input type="number" id="fi-discount" class="input-liquid" value="0" min="0" oninput="renderFreeInvoicePreview()">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Payment Mode</label>
-                    <select id="fi-pay-mode" class="input-liquid" onchange="renderFreeInvoicePreview()">
-                        <option value="UPI / Online Transfer">UPI / Online Transfer</option>
-                        <option value="Bank NEFT / RTGS">Bank NEFT / RTGS</option>
-                        <option value="Cash on Hand">Cash on Hand</option>
-                    </select>
-                </div>
-            </div>
-
+<!-- Discount & payment -->
+<div style="border-top:1px solid rgba(255,255,255,0.06); padding-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+    <div class="form-group">
+        <label class="form-label">Discount (₹)</label>
+        <input type="number" id="fi-discount" class="input-liquid" value="0" min="0" oninput="renderFreeInvoicePreview()">
+    </div>
+    <div class="form-group">
+        <label class="form-label">Payment Mode</label>
+        <select id="fi-pay-mode" class="input-liquid" onchange="renderFreeInvoicePreview()">
+            <option value="UPI / Online Transfer">UPI / Online Transfer</option>
+            <option value="Bank NEFT / RTGS">Bank NEFT / RTGS</option>
+            <option value="Cash on Hand">Cash on Hand</option>
+        </select>
+    </div>
+</div>
         </div>
 
         <!-- ───────────── RIGHT: A4 PREVIEW ───────────── -->
@@ -5156,89 +5155,151 @@ window.addEventListener('hashchange', function () {
 document.addEventListener('DOMContentLoaded', function () {
     if (location.hash === '#free-invoice') setTimeout(fiShowView, 100);
 });
-    /* ==========================================
-   FREE INVOICE LOGIC
+/* ==========================================
+   FREE INVOICE ENGINE (Items, Math, QR)
    ========================================== */
 
-// 1. Auto-fill today's date when opening the page
+// 1. Initialize the first row on load
 document.addEventListener('DOMContentLoaded', () => {
     const today = new Date().toISOString().split('T')[0];
     const fiDate = document.getElementById('fi-inv-date');
-    if (fiDate && !fiDate.value) {
-        fiDate.value = today;
+    if (fiDate && !fiDate.value) fiDate.value = today;
+    
+    // Add first empty row if none exist
+    if (document.getElementById('fi-line-items').children.length === 0) {
+        addFreeLineItem();
     }
 });
 
-// 2. Render the Free Invoice Preview
-function renderFreeInvoicePreview() {
-    // Get values from the form
-    const invNo = document.getElementById('fi-inv-num').value || '—';
-    const rawDate = document.getElementById('fi-inv-date').value;
-    const payMode = document.getElementById('fi-pay-mode').value || '—';
-    const placeSupply = document.getElementById('fi-place-supply').value || '—';
+// 2. Add a new item row to the form
+function addFreeLineItem() {
+    const container = document.getElementById('fi-line-items');
+    const row = document.createElement('div');
+    row.className = 'fi-item-row';
+    row.style.display = 'grid';
+    row.style.gridTemplateColumns = '1.6fr 60px 50px 80px 30px';
+    row.style.gap = '8px';
     
-    const clientName = document.getElementById('fi-client-name').value || 'Client Name';
-    const clientAddress = document.getElementById('fi-client-address').value || 'Client Address';
-    const clientPhone = document.getElementById('fi-client-phone').value || '';
+    row.innerHTML = `
+        <input type="text" class="input-liquid fi-item-desc" placeholder="Description of service" oninput="renderFreeInvoicePreview()">
+        <input type="text" class="input-liquid fi-item-sac" placeholder="SAC" oninput="renderFreeInvoicePreview()">
+        <input type="number" class="input-liquid fi-item-qty" value="1" min="1" oninput="renderFreeInvoicePreview()">
+        <input type="number" class="input-liquid fi-item-rate" value="0" min="0" oninput="renderFreeInvoicePreview()">
+        <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove(); renderFreeInvoicePreview();" style="padding: 0; font-size: 16px;">×</button>
+    `;
+    container.appendChild(row);
+    renderFreeInvoicePreview();
+}
 
-    // Format Date for display (DD-MM-YYYY)
+// 3. The Core Render Function
+function renderFreeInvoicePreview() {
+    // --- Update Meta Data ---
+    const rawDate = document.getElementById('fi-inv-date').value;
     let displayDate = '—';
     if (rawDate) {
         const [y, m, d] = rawDate.split('-');
         displayDate = `${d}-${m}-${y}`;
     }
 
-    // Update the preview DOM (Using the NEW unique IDs we created in Step 1)
-    document.getElementById('fi-disp-inv-no').textContent = invNo;
+    document.getElementById('fi-disp-inv-no').textContent = document.getElementById('fi-inv-num').value || '—';
     document.getElementById('fi-disp-inv-date').textContent = displayDate;
-    document.getElementById('fi-disp-pay-mode').textContent = payMode;
-    document.getElementById('fi-disp-place-supply').textContent = placeSupply;
+    document.getElementById('fi-disp-pay-mode').textContent = document.getElementById('fi-pay-mode').value;
+    document.getElementById('fi-disp-place-supply').textContent = document.getElementById('fi-place-supply').value || '—';
     
-    document.getElementById('fi-disp-client-name').textContent = clientName;
-    document.getElementById('fi-disp-client-address').textContent = clientAddress;
-    document.getElementById('fi-disp-client-phone').textContent = clientPhone;
+    document.getElementById('fi-disp-client-name').textContent = document.getElementById('fi-client-name').value || 'Client Name';
+    document.getElementById('fi-disp-client-address').textContent = document.getElementById('fi-client-address').value || 'Client Address';
+    document.getElementById('fi-disp-client-phone').textContent = document.getElementById('fi-client-phone').value || '';
 
-    // Call your existing calculation logic for items & totals here...
+    // --- Render Line Items & Calculate Subtotal ---
+    const tbody = document.getElementById('fi-items-tbody');
+    tbody.innerHTML = ''; // Clear current
+    let subtotal = 0;
+
+    const itemRows = document.querySelectorAll('.fi-item-row');
+    itemRows.forEach((row, index) => {
+        const desc = row.querySelector('.fi-item-desc').value || '—';
+        const sac = row.querySelector('.fi-item-sac').value || '-';
+        const qty = parseFloat(row.querySelector('.fi-item-qty').value) || 0;
+        const rate = parseFloat(row.querySelector('.fi-item-rate').value) || 0;
+        const amount = qty * rate;
+        
+        subtotal += amount;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td style="text-align:center;">${index + 1}</td>
+            <td>${desc}</td>
+            <td style="text-align:center;">${sac}</td>
+            <td style="text-align:center;">${qty}</td>
+            <td style="text-align:right;">₹${rate.toFixed(2)}</td>
+            <td style="text-align:right;">₹${amount.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    // --- Calculations ---
+    const discount = parseFloat(document.getElementById('fi-discount').value) || 0;
+    const taxMode = document.getElementById('fi-tax-mode').value;
+
+    let taxableValue = Math.max(0, subtotal - discount);
+    let cgst = 0, sgst = 0, igst = 0;
+
+    if (taxMode === 'cgst_sgst') {
+        cgst = taxableValue * 0.09;
+        sgst = taxableValue * 0.09;
+    } else if (taxMode === 'igst') {
+        igst = taxableValue * 0.18;
+    }
+
+    const grandTotal = taxableValue + cgst + sgst + igst;
+
+    // Update Math DOM
+    document.getElementById('fi-calc-taxable').textContent = `₹${taxableValue.toFixed(2)}`;
+    document.getElementById('fi-calc-cgst').textContent = `₹${cgst.toFixed(2)}`;
+    document.getElementById('fi-calc-sgst').textContent = `₹${sgst.toFixed(2)}`;
+    document.getElementById('fi-calc-igst').textContent = `₹${igst.toFixed(2)}`;
+    document.getElementById('fi-calc-discount').textContent = `-₹${discount.toFixed(2)}`;
+    document.getElementById('fi-calc-total').textContent = `₹${grandTotal.toFixed(2)}`;
+
+    // Toggle GST rows based on mode
+    document.getElementById('fi-row-cgst').style.display = (taxMode === 'cgst_sgst') ? '' : 'none';
+    document.getElementById('fi-row-sgst').style.display = (taxMode === 'cgst_sgst') ? '' : 'none';
+    document.getElementById('fi-row-igst').style.display = (taxMode === 'igst') ? '' : 'none';
+
+    // --- Amount in Words (Basic) ---
+    document.getElementById('fi-words').textContent = `Rupees ${grandTotal.toFixed(2)} Only`;
+
+    // --- Generate UPI QR Code ---
+    generateFreeInvoiceQR(grandTotal);
 }
 
-// 3. Save the Free Invoice to Supabase
-async function saveFreeInvoiceToSupabase() {
-    const invNo = document.getElementById('fi-inv-num').value;
-    const invDate = document.getElementById('fi-inv-date').value;
-    const clientName = document.getElementById('fi-client-name').value;
+// 4. QR Code Generator
+function generateFreeInvoiceQR(totalAmount) {
+    const qrContainer = document.getElementById('fi-qr');
+    if (!qrContainer) return;
     
-    // Basic Validation
-    if (!invNo || !invDate || !clientName) {
-        alert("Please fill in Invoice Number, Date, and Client Name.");
-        return;
-    }
+    // Clear old QR code
+    qrContainer.innerHTML = ''; 
 
-    // Prepare data (Make sure these match your Supabase 'invoices' table columns)
-    const invoiceData = {
-        invoice_number: invNo,
-        invoice_date: invDate,
-        payment_mode: document.getElementById('fi-pay-mode').value,
-        client_name: clientName,
-        client_phone: document.getElementById('fi-client-phone').value,
-        client_address: document.getElementById('fi-client-address').value,
-        // You might want to grab the total here from your calculation logic
-        grand_total: document.getElementById('fi-calc-total').textContent.replace('₹', '').replace(',', ''),
-        status: 'Paid'
-    };
+    // Don't generate if total is 0
+    if (totalAmount <= 0) return;
 
-    try {
-        // Insert into Supabase (Replace 'invoices' if your table is named differently)
-        const { data, error } = await supabase
-            .from('invoices') 
-            .insert([invoiceData]);
+    // Retrieve UPI ID from the preview (you can also pull this from the Settings tab)
+    const upiId = document.getElementById('fi-upi-id').textContent.trim() || '8637560557@upi'; 
+    const bizName = document.getElementById('fi-biz-name').textContent.trim() || 'ShopSteward';
+    
+    // UPI Protocol String (pa = Payee Address, pn = Payee Name, am = Amount, cu = Currency)
+    const upiUri = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(bizName)}&am=${totalAmount.toFixed(2)}&cu=INR`;
 
-        if (error) throw error;
-        
-        alert("✅ Free Invoice saved to database successfully!");
-    } catch (error) {
-        console.error("Database Error:", error);
-        alert("❌ Failed to save invoice: " + error.message);
-    }
+    // Use the qrcodejs library
+    new QRCode(qrContainer, {
+        text: upiUri,
+        width: 85,
+        height: 85,
+        colorDark : "#000000",
+        colorLight : "#ffffff",
+        correctLevel : QRCode.CorrectLevel.H
+    });
 }
 </script>
 </body>
